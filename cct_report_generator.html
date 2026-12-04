@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>CCT monthly report generator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme: light;
+  --paper:#F1F4F7; --card:#FFFFFF; --ink:#14212C; --muted:#5A6672; --line:#D3DAE1; --soft:#E8EDF2;
+  --navy:#1F4E78; --navy-ink:#FFFFFF; --green:#117A65; --green-ink:#FFFFFF; --warn-bg:#FFF4E0; --warn-ink:#7A4A00; --err-bg:#FDE8E8; --err-ink:#8A1C1C; --ok:#1E8449; --focus:#2E75B6;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    color-scheme: dark;
+    --paper:#12171C; --card:#1B222A; --ink:#E7ECF0; --muted:#9BA7B3; --line:#2E3842; --soft:#242D36;
+    --navy:#4F8FC9; --navy-ink:#0B1722; --green:#3DB596; --green-ink:#07211B; --warn-bg:#35290F; --warn-ink:#F2CF8A; --err-bg:#3A1B1B; --err-ink:#F3B1B1; --ok:#5BC98A; --focus:#7DB6EA;
+  }
+}
+:root[data-theme="dark"]{
+  color-scheme: dark;
+  --paper:#12171C; --card:#1B222A; --ink:#E7ECF0; --muted:#9BA7B3; --line:#2E3842; --soft:#242D36;
+  --navy:#4F8FC9; --navy-ink:#0B1722; --green:#3DB596; --green-ink:#07211B; --warn-bg:#35290F; --warn-ink:#F2CF8A; --err-bg:#3A1B1B; --err-ink:#F3B1B1; --ok:#5BC98A; --focus:#7DB6EA;
+}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--paper);color:var(--ink);font:400 16px/1.55 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+.wrap{max-width:880px;margin:0 auto;padding:40px 20px 72px}
+h1{font-size:28px;line-height:1.2;font-weight:600;margin:0 0 8px;letter-spacing:-.01em}
+.lede{color:var(--muted);margin:0 0 32px;max-width:62ch}
+.step{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:22px 22px 24px;margin-bottom:16px}
+.step[aria-disabled="true"]{opacity:.55}
+.step h2{font-size:17px;font-weight:600;margin:0 0 14px;display:flex;align-items:center;gap:10px}
+.num{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--card);font-size:13px;font-weight:600}
+.drop{display:block;border:1.5px dashed var(--line);border-radius:8px;padding:26px 18px;text-align:center;cursor:pointer;background:var(--paper);transition:border-color .15s,background .15s}
+.drop:hover,.drop.over{border-color:var(--navy);background:var(--soft)}
+.drop input{position:absolute;opacity:0;width:1px;height:1px}
+.drop:focus-within{outline:3px solid var(--focus);outline-offset:2px}
+.drop b{font-weight:600}
+.drop small{display:block;color:var(--muted);margin-top:4px}
+.filebar{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:baseline;margin-top:14px;font-size:15px}
+.filebar .name{font-weight:600;overflow-wrap:anywhere}
+.filebar .meta{color:var(--muted)}
+.linkbtn{background:none;border:0;color:var(--navy);font:inherit;text-decoration:underline;cursor:pointer;padding:0}
+select,input[type=number],input[type=text]{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:9px 10px;min-height:42px}
+select{min-width:min(100%,320px)}
+select:focus-visible,input:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.hint{color:var(--muted);font-size:14px;margin:8px 0 0}
+.reports{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.rbtn{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:10px;border-radius:10px;padding:18px 18px 16px;min-height:150px;border:1px solid transparent}
+.rbtn.shoh{background:var(--navy);color:var(--navy-ink)}
+.rbtn.hr{background:var(--green);color:var(--green-ink)}
+.rbtn:hover:not([disabled]){filter:brightness(1.08)}
+.rbtn:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+.rbtn[disabled]{cursor:not-allowed;filter:grayscale(.6) opacity(.55)}
+.rbtn .t{font-size:20px;font-weight:600;line-height:1.2}
+.rbtn .d{font-size:14px;opacity:.92}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;margin-top:auto}
+.tabs span{font-size:12px;padding:3px 8px;border-radius:4px 4px 0 0;background:rgba(255,255,255,.2);border-bottom:2px solid rgba(255,255,255,.65)}
+.rbtn.hr .tabs span,.rbtn.shoh .tabs span{color:inherit}
+details{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
+summary{cursor:pointer;font-weight:500}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:14px;margin-top:14px}
+.field label{display:block;font-size:14px;font-weight:500;margin-bottom:4px}
+.field input{width:100%}
+.erp{margin-top:16px}
+.erp .row{display:grid;grid-template-columns:1.2fr 1.6fr 1fr 1fr auto;gap:8px;margin-bottom:8px}
+.erp .row input{width:100%;min-width:0}
+.erp .hdr{font-size:13px;color:var(--muted)}
+@media (max-width:640px){.erp .row{grid-template-columns:1fr 1fr}.erp .hdr{display:none}}
+.status{min-height:24px;margin:6px 0 0;font-size:15px}
+.status.err{background:var(--err-bg);color:var(--err-ink);padding:10px 12px;border-radius:6px}
+.spin{display:inline-block;width:14px;height:14px;border:2px solid var(--line);border-top-color:var(--navy);border-radius:50%;vertical-align:-2px;margin-right:8px;animation:sp .8s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation:none}.drop{transition:none}}
+.result{margin-top:16px;border:1px solid var(--line);border-left:5px solid var(--ok);border-radius:8px;padding:18px;background:var(--card)}
+.result h3{margin:0 0 4px;font-size:17px;font-weight:600}
+.fname{color:var(--muted);font-size:14px;overflow-wrap:anywhere;margin:0 0 14px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin:0 0 14px}
+.kpi{background:var(--paper);border-radius:6px;padding:10px 12px}
+.kpi b{display:block;font-size:22px;font-weight:600;line-height:1.2}
+.kpi span{font-size:13px;color:var(--muted)}
+.warn{background:var(--warn-bg);color:var(--warn-ink);border-radius:6px;padding:10px 12px 10px 28px;margin:0 0 14px;font-size:14px}
+.warn li{margin:2px 0}
+.save{font:inherit;font-weight:600;background:var(--ink);color:var(--card);border:0;border-radius:8px;padding:12px 20px;cursor:pointer;min-height:44px}
+.save:hover{filter:brightness(1.15)}
+.saved{margin-left:12px;color:var(--ok);font-size:14px}
+.foot{color:var(--muted);font-size:13px;margin-top:28px}
+.sr{position:absolute;left:-9999px}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <h1>CCT monthly report generator</h1>
+  <p class="lede">Upload the daily costing tracker, choose a month, then create the Excel report you need. Your file is processed in this browser tab and is not sent anywhere.</p>
+
+  <section class="step" id="s1">
+    <h2><span class="num">1</span>Upload the raw data</h2>
+    <label class="drop" id="drop" for="file">
+      <input type="file" id="file" accept=".xlsx">
+      <b>Choose the raw data file</b> or drop it here
+      <small>Excel workbook (.xlsx) with the “Daily Status” tracker, as in CCT_Raw_data.xlsx</small>
+    </label>
+    <div class="filebar" id="filebar" hidden>
+      <span class="name" id="fname"></span><span class="meta" id="fmeta"></span>
+      <button class="linkbtn" id="replace" type="button">Use a different file</button>
+    </div>
+    <p class="status" id="status" role="status" aria-live="polite"></p>
+  </section>
+
+  <section class="step" id="s2" aria-disabled="true">
+    <h2><span class="num">2</span>Choose the month</h2>
+    <label class="sr" for="month">Report month</label>
+    <select id="month" disabled><option>Upload a file first</option></select>
+    <p class="hint" id="monthhint">Reports cover styles submitted in the month, plus styles received in the month that are still pending at month end.</p>
+    <details>
+      <summary>Optional inputs for the report</summary>
+      <div class="fields">
+        <div class="field"><label for="cancel">Pending styles cancelled by the Buying Team last month</label><input id="cancel" type="number" min="0" step="1" placeholder="0"><p class="hint">Shohidul Sir report, note under the table.</p></div>
+        <div class="field"><label for="finds">Buying Team findings (styles with mistakes)</label><input id="finds" type="number" min="0" step="1" placeholder="0"><p class="hint">HR report, used for the accuracy score.</p></div>
+      </div>
+      <div class="erp">
+        <div style="font-weight:500;margin-bottom:6px">ERP costing format table (HR report)</div>
+        <div class="row hdr"><span>Buyer name</span><span>Status</span><span>Concern team</span><span>Concern person</span><span></span></div>
+        <div id="erprows"></div>
+        <button class="linkbtn" id="addrow" type="button">Add a row</button>
+      </div>
+    </details>
+  </section>
+
+  <section class="step" id="s3" aria-disabled="true">
+    <h2><span class="num">3</span>Create the report</h2>
+    <div class="reports">
+      <button class="rbtn shoh" id="bShoh" type="button" disabled>
+        <span class="t">Shohidul Sir</span>
+        <span class="d">Costing team report: received, submitted and pending styles by group, daily detail and team member performance.</span>
+        <span class="tabs"><span>Dashboard</span><span>Details</span><span>Team Member Performance</span><span>Raw Data</span></span>
+      </button>
+      <button class="rbtn hr" id="bHR" type="button" disabled>
+        <span class="t">HR</span>
+        <span class="d">KPI score report: delay analysis, delay breakdown chart and the costing team KPI score.</span>
+        <span class="tabs"><span>Summary</span><span>Details</span><span>KPI POLICY</span></span>
+      </button>
+    </div>
+    <p class="status" id="gstatus" role="status" aria-live="polite"></p>
+    <div id="result"></div>
+  </section>
+
+  <p class="foot">Rules used: on time means 3.5 working days or less (9-hour days, 09:00 to 18:00). A delayed style counts against the Costing Team when its Delay Team includes “Costing”. Styles submitted after month end count as pending for that month.</p>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+(function (root) {
+'use strict';
+const MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const DOW = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const ON_TIME_LIMIT = 3.5;
+
+/* ---------------- generic helpers ---------------- */
+const colL = (n) => { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
+const toDate = (serial) => new Date(Math.round((serial - 25569) * 86400000));
+const serialOf = (y, m, d) => Date.UTC(y, m - 1, d) / 86400000 + 25569; // m is 1-based, may overflow
+const norm = (s) => String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+const lc = (s) => norm(s).toLowerCase();
+const r6 = (x) => Math.round(x * 1e6) / 1e6;
+const critText = (s) => '"' + String(s).replace(/[~*?]/g, (m) => '~' + m).replace(/"/g, '""') + '"';
+const fq = (s) => "'" + s + "'";
+function toSerial(v) {
+  if (v == null || v === '') return null;
+  if (v instanceof Date) { const t = v.getTime(); return isNaN(t) ? null : t / 86400000 + 25569; }
+  if (typeof v === 'number') return v > 20000 && v < 90000 ? v : null;
+  if (typeof v === 'string') {
+    const m = v.trim().match(/^(\d{4})-(\d{2})-(\d{2})(?:[ T](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d+))?)?)?/);
+    if (m) return Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)) / 86400000 + 25569;
+  }
+  return null;
+}
+const monthOf = (serial) => { const d = toDate(serial); return { y: d.getUTCFullYear(), m: d.getUTCMonth() + 1 }; };
+function fmtDay(serial) { const d = toDate(serial); return d.getUTCDate(); }
+function title(s) { s = s.replace(/\s+FZCO$/i, ''); return /^[^a-z]*$/.test(s) ? s.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase()) : s; }
+
+/* Working days, 9-hour day (09:00-18:00), calendar days - identical to the tracker's AA formula */
+function workingDays(a, h) {
+  if (a == null || h == null || h < a) return null;
+  const med = (lo, x, hi) => Math.min(Math.max(x, lo), hi);
+  const hf = h - Math.floor(h), af = a - Math.floor(a);
+  const hh = Math.abs(hf) < 1e-12 ? 18 / 24 : med(9 / 24, hf, 18 / 24);
+  const aa = med(9 / 24, af, 18 / 24);
+  return r6(Math.floor(h) - Math.floor(a) + (hh - aa) / (9 / 24));
+}
+function wdText(dec) {
+  const t = Math.round(dec * 540);
+  return Math.floor(t / 540) + ' days ' + Math.floor((t % 540) / 60) + ' hours ' + (t % 60) + ' minutes';
+}
+
+/* ---------------- reading the raw workbook ---------------- */
+const HEAD = {
+  recv: (h) => h.startsWith('inquiry received date'), concern: (h) => h === 'concern name', team: (h) => h === 'buying team',
+  group: (h) => h === 'group name', buyer: (h) => h.startsWith('buyer/name') || h === 'buyer name', style: (h) => h === 'style name',
+  fmt: (h) => h === 'costing format type', sub: (h) => h === 'submission date', remarks: (h) => h.startsWith('remarks'),
+  sc: (h) => h.startsWith('sc g.sheet'), delayTeam: (h) => h === 'delay team', delayReason: (h) => h === 'delay reason',
+  supplier: (h) => h === 'supplier type', pqGiven: (h) => h.startsWith('price query'), priceRecv: (h) => h === 'price received date',
+  scDays: (h) => h.startsWith('supply chain take days'), ieNotif: (h) => h.startsWith('notification sent to ie'),
+  cmRecv: (h) => h === 'cm received date', ieDays: (h) => h.startsWith('ie take days'), cadNotif: (h) => h.startsWith('notification sent to cad'),
+  markerRecv: (h) => h === 'marker received date', cadDays: (h) => h.startsWith('cad take days'),
+  wdText: (h) => h === 'working days'
+};
+const REQUIRED = ['recv', 'concern', 'group', 'buyer', 'style', 'sub'];
+const REQ_LABEL = { recv: 'Inquiry Received Date', concern: 'Concern Name', group: 'Group Name', buyer: 'Buyer/Name', style: 'Style Name', sub: 'Submission Date' };
+
+function cellVal(c) {
+  let v = c.value;
+  if (v == null) return null;
+  if (typeof v === 'object' && !(v instanceof Date)) {
+    if (v.error) return null;
+    if ('result' in v) v = v.result;
+    else if (v.richText) v = v.richText.map((t) => t.text).join('');
+    else if (v.text !== undefined) v = v.text;
+    if (v && typeof v === 'object' && !(v instanceof Date)) return v.error ? null : null;
+  }
+  return v === '' ? null : v;
+}
+
+async function readRaw(ExcelJS, buffer) {
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(buffer);
+  let found = null;
+  for (const ws of wb.worksheets) {
+    const lim = Math.min(ws.rowCount, 25);
+    for (let r = 1; r <= lim; r++) {
+      const map = {}; const row = ws.getRow(r);
+      row.eachCell({ includeEmpty: false }, (cell, cn) => {
+        const h = lc(cellVal(cell));
+        if (!h) return;
+        for (const k in HEAD) if (!(k in map) && HEAD[k](h)) { map[k] = cn; break; }
+        if (!('wdDec' in map) && h.startsWith('working days') && h.includes('decimal')) map.wdDec = cn;
+      });
+      if (REQUIRED.every((k) => k in map)) { found = { ws, hr: r, map }; break; }
+    }
+    if (found) break;
+  }
+  if (!found) {
+    const err = new Error('Could not find the column headers. Expected a header row containing: ' + REQUIRED.map((k) => REQ_LABEL[k]).join(', ') + '.');
+    err.code = 'NOHEADER'; throw err;
+  }
+  const { ws, hr, map } = found;
+  const rows = [];
+  for (let r = hr + 1; r <= ws.rowCount; r++) {
+    const row = ws.getRow(r); const o = { _row: r };
+    for (const k in map) o[k] = cellVal(row.getCell(map[k]));
+    if (o.recv == null && o.sub == null && o.concern == null && o.style == null) continue;
+    o.recvS = toSerial(o.recv); o.subS = toSerial(o.sub);
+    if (o.recvS == null && o.subS == null) continue;
+    rows.push(o);
+  }
+  return { rows, sheetName: ws.name, missing: ['sub', 'delayTeam', 'fmt'].filter((k) => !(k in map)) };
+}
+
+function availableMonths(rows) {
+  const set = new Map();
+  for (const r of rows) for (const s of [r.recvS, r.subS]) if (s != null) { const { y, m } = monthOf(s); set.set(y * 100 + m, { y, m, n: 0 }); }
+  for (const r of rows) { if (r.subS != null) { const { y, m } = monthOf(r.subS); set.get(y * 100 + m).n++; } }
+  return [...set.values()].sort((a, b) => a.y * 100 + a.m - (b.y * 100 + b.m));
+}
+
+/* ---------------- month dataset ---------------- */
+function mostCommon(arr) { const c = new Map(); for (const x of arr) c.set(x, (c.get(x) || 0) + 1); return [...c.entries()].sort((a, b) => b[1] - a[1])[0][0]; }
+
+function buildMonth(rawRows, y, m, opts) {
+  opts = opts || {};
+  const start = serialOf(y, m, 1), end = serialOf(y, m + 1, 1);
+  const warnings = [];
+  const inM = (s) => s != null && s >= start && s < end;
+  let ext = [];
+  let badGroup = 0, overrides = 0, blankWd = 0, badDates = 0;
+  for (const r of rawRows) {
+    const recvIn = inM(r.recvS), subIn = inM(r.subS);
+    if (!recvIn && !subIn) continue;
+    const gm = norm(r.group).match(/^group\s*-?\s*(\d+)/i);
+    if (!gm) { badGroup++; continue; }
+    const o = Object.assign({}, r);
+    o.gnum = parseInt(gm[1], 10);
+    o.recvIn = recvIn; o.subIn = subIn;
+    o.carry = !recvIn && subIn && o.recvS != null && o.recvS < start;
+    o.subEff = subIn ? o.subS : null;       // submissions after month end count as pending at month end
+    o.concernN = norm(r.concern); o.buyerN = norm(r.buyer);
+    // working days
+    if (o.subEff != null) {
+      let dec = workingDays(o.recvS, o.subEff);
+      if (dec == null) { dec = 0; badDates++; }
+      else if (r.wdDec == null) blankWd++;
+      o.dec = dec; o.wdTxt = wdText(dec);
+      o.status = dec <= ON_TIME_LIMIT + 1e-9 ? 'On Time' : 'Delayed';
+    } else { o.dec = null; o.wdTxt = null; o.status = 'Pending'; }
+    const dt = norm(r.delayTeam);
+    o.delayTeamN = dt;
+    o.attr = o.status === 'Pending' ? 'Pending' : o.status === 'On Time' ? 'On Time' : (/costing/i.test(dt) ? 'Costing Team' : 'Other Team');
+    ext.push(o);
+  }
+  if (badGroup) warnings.push(badGroup + ' row(s) in this month have a Group Name that is not "GROUP-NN (...)" (e.g. "Group not found") and were left out.');
+    if (blankWd) warnings.push(blankWd + ' style(s) had a blank "Working Days (Decimal)" cell in the raw data; it was calculated from the received and submission dates.');
+  if (badDates) warnings.push(badDates + ' style(s) have a submission date earlier than the received date; their working days were set to 0.');
+  // canonical names
+  const gvar = {}, bvar = {}, cvar = {};
+  for (const o of ext) {
+    (gvar[o.gnum] = gvar[o.gnum] || []).push(norm(o.group));
+    (bvar[lc(o.buyerN)] = bvar[lc(o.buyerN)] || []).push(o.buyerN);
+    (cvar[lc(o.concernN)] = cvar[lc(o.concernN)] || []).push(o.concernN);
+  }
+  const gRaw = {}; for (const k in gvar) gRaw[k] = mostCommon(gvar[k]);
+  const bCanon = {}; for (const k in bvar) bCanon[k] = mostCommon(bvar[k]);
+  const cCanon = {}; for (const k in cvar) cCanon[k] = mostCommon(cvar[k]);
+  for (const o of ext) { o.groupC = gRaw[o.gnum]; o.buyerC = bCanon[lc(o.buyerN)]; o.concernC = cCanon[lc(o.concernN)]; }
+  // buyer families (e.g. "Malacca (Demix)", "Malacca (Termit)" -> "Malacca")
+  const fam = {};
+  for (const b of Object.values(bCanon)) {
+    const base = b.replace(/\s*\(.*\)\s*$/, '').trim();
+    (fam[lc(base)] = fam[lc(base)] || { base, full: new Set() }).full.add(lc(b));
+  }
+  for (const o of ext) {
+    const base = o.buyerC.replace(/\s*\(.*\)\s*$/, '').trim(); const f = fam[lc(base)];
+    if (f.full.size >= 2) { o.label = f.base; o.wild = true; } else { o.label = o.buyerC; o.wild = false; }
+  }
+  const groups = Object.keys(gRaw).map(Number);
+  // include groups that exist in the whole raw file but had no activity this month
+  for (const r of rawRows) { const gm = norm(r.group).match(/^group\s*-?\s*(\d+)/i); if (gm && !(+gm[1] in gRaw)) gRaw[+gm[1]] = norm(r.group); }
+  const allGroups = Object.keys(gRaw).map(Number).sort((a, b) => a - b);
+  const gLabel = (n) => { const mm = gRaw[n].match(/^group\s*-?\s*(\d+)\s*\((.*)\)\s*$/i); return mm ? 'Group-' + String(mm[1]).padStart(2, '0') + ' (' + mm[2].trim() + ')' : gRaw[n]; };
+  return { y, m, start, end, ext, groups: allGroups, gRaw, gLabel, warnings, monthName: MONTHS[m - 1], prevMonthName: MONTHS[(m + 10) % 12] };
+}
+
+/* ---------------- shared styling ---------------- */
+const thin = { style: 'thin', color: { argb: 'FF000000' } };
+const BT = { top: thin, left: thin, bottom: thin, right: thin };
+const fill = (argb) => ({ type: 'pattern', pattern: 'solid', fgColor: { argb } });
+const F = (formula, result) => ({ formula, result });
+function style(c, o) { if (o.font) c.font = o.font; if (o.fill) c.fill = fill(o.fill); if (o.border) c.border = o.border; if (o.align) c.alignment = o.align; if (o.fmt) c.numFmt = o.fmt; }
+const CENTER = { horizontal: 'center', vertical: 'middle' };
+const CENTERW = { horizontal: 'center', vertical: 'middle', wrapText: true };
+
+/* =========================================================
+   REPORT 1 : COSTING TEAM REPORT (Shohidul Sir)
+   ========================================================= */
+function buildShohidul(ExcelJS, D, extra) {
+  extra = extra || {};
+  const { y, m, ext, monthName } = D;
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'CCT Report Generator'; wb.calcProperties = { fullCalcOnLoad: true };
+  const wsD = wb.addWorksheet('Dashboard', { pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 }, views: [{ showGridLines: false }] });
+  const wsT = wb.addWorksheet('Details', { views: [{ showGridLines: false, state: 'frozen', xSplit: 3, ySplit: 7, topLeftCell: 'D8' }] });
+  const wsP = wb.addWorksheet('Team Member Performance', { pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 }, views: [{ showGridLines: false }] });
+  const wsR = wb.addWorksheet('Raw Data', { views: [{ zoomScale: 85 }] });
+
+  /* ---- Raw Data ---- */
+  const rows = ext.slice().sort((a, b) => ((a.subEff == null) - (b.subEff == null)) || ((a.subEff || 0) - (b.subEff || 0)) || ((a.recvS || 0) - (b.recvS || 0)));
+  const R0 = 5, RN = R0 + rows.length - 1, last = Math.max(RN, R0);
+  const rng = (c) => `'Raw Data'!$${c}$${R0}:$${c}$${last}`;
+  const startF = `DATE(${y},${m},1)`, endF = `DATE(${y},${m + 1},1)`;
+  const nRecv = rows.filter((r) => r.recvIn).length, nSub = rows.filter((r) => r.subEff != null).length, nPend = rows.length - nSub;
+  wsR.columns = [29, 22.6, 25.9, 23.6, 29.6, 33.4, 19.7, 32.1].map((w) => ({ width: w }));
+  wsR.mergeCells('A1:F1'); wsR.getCell('A1').value = `CCT ${monthName.toUpperCase()}, ${y} — DAILY COSTING TRACKER | Costing Department`;
+  style(wsR.getCell('A1'), { font: { name: 'Calibri', size: 22, bold: true, color: { argb: 'FFFF0000' } }, fill: 'FF0D2137', align: CENTERW });
+  wsR.mergeCells('G1:H1'); style(wsR.getCell('G1'), { font: { name: 'Calibri', size: 22, bold: true, color: { argb: 'FFFFFFFF' } }, fill: 'FF0D2137', align: CENTERW });
+  const hdr = [['A2:C2', 'A2', 'TOTAL STYLES RECEIVED', 'FF1A5276', 'A3:C3', 'A3', F(`COUNTIFS(${rng('A')},">="&${startF},${rng('A')},"<"&${endF})`, nRecv), 'FF2471A3'],
+    ['D2:F2', 'D2', 'TOTAL SUBMITTED', 'FF117A65', 'D3:F3', 'D3', F(`SUBTOTAL(103,H${R0}:H${last})`, nSub), 'FF1E8449'],
+    ['G2:H2', 'G2', 'PENDING SUBMISSION', 'FF935116', 'G3:H3', 'G3', F(`COUNTBLANK(H${R0}:H${last})`, nPend), 'FFD4A017']];
+  for (const h of hdr) {
+    wsR.mergeCells(h[0]); wsR.mergeCells(h[4]);
+    wsR.getCell(h[1]).value = h[2]; style(wsR.getCell(h[1]), { font: { name: 'Calibri', size: 16, bold: true, color: { argb: 'FFFFFFFF' } }, fill: h[3], align: CENTER });
+    wsR.getCell(h[5]).value = h[6]; style(wsR.getCell(h[5]), { font: { name: 'Calibri', size: 16, bold: true, color: { argb: 'FFFFFFFF' } }, fill: h[7], border: BT, align: CENTER });
+  }
+  wsR.getRow(1).height = 45.8; wsR.getRow(2).height = 25.5; wsR.getRow(3).height = 25.5; wsR.getRow(4).height = 61.5;
+  ['Inquiry Received Date', 'Concern Name', 'Buying Team', 'Group Name', 'Buyer/Name', 'Style Name', 'Costing Format Type', 'Submission Date'].forEach((t, i) => {
+    const c = wsR.getCell(4, i + 1); c.value = t; style(c, { font: { name: 'Times New Roman', size: 14, bold: true }, fill: 'FFB4C6E7', border: BT, align: CENTERW });
+  });
+  const dtFmt = 'mmmm d", "yyyy" at "hh:mm AM/PM';
+  rows.forEach((o, i) => {
+    const r = R0 + i; const vals = [o.recvS != null ? toDate(o.recvS) : null, o.concernC, norm(o.team), o.groupC, o.buyerC, o.style == null ? '' : (typeof o.style === 'number' ? o.style : String(o.style)), norm(o.fmt) || null, o.subEff != null ? toDate(o.subEff) : null];
+    vals.forEach((v, j) => { const c = wsR.getCell(r, j + 1); if (v !== null && v !== '') c.value = v; style(c, { font: { name: 'Arial', size: 10 }, border: BT, align: (j === 0 || j === 7) ? { horizontal: 'center' } : { horizontal: j === 2 ? undefined : 'left' } }); if (j === 0 || j === 7) c.numFmt = dtFmt; });
+  });
+
+  /* ---- Details ---- */
+  const days = Math.round(serialOf(y, m + 1, 1) - serialOf(y, m, 1));
+  // columns per group
+  const blocks = [];
+  for (const g of D.groups) {
+    const rg = ext.filter((o) => o.gnum === g); if (!rg.length) continue;
+    const cnt = new Map();
+    for (const o of rg) { const k = lc(o.label); const e = cnt.get(k) || { label: o.label, wild: o.wild, n: 0 }; e.n += (o.recvIn ? 1 : 0) + (o.subEff != null ? 1 : 0); cnt.set(k, e); }
+    const buyers = [...cnt.values()].sort((a, b) => b.n - a.n || a.label.localeCompare(b.label));
+    blocks.push({ g, raw: D.gRaw[g], name: D.gLabel(g), buyers });
+  }
+  let col = 4;
+  for (const b of blocks) { b.c0 = col; b.c1 = col + b.buyers.length * 2 - 1; col = b.c1 + 1; }
+  const totCols = col - 1;
+  const d0 = 8, dN = d0 + days - 1;
+  wsT.getColumn(1).width = 7; wsT.getColumn(2).width = 13; wsT.getColumn(3).width = 10;
+  for (let c = 4; c <= Math.max(totCols, 4); c++) wsT.getColumn(c).width = 10.6;
+  wsT.mergeCells('A1:B2'); wsT.mergeCells('C1:C2');
+  wsT.mergeCells(1, 4, 1, Math.max(totCols, 5));
+  const TNR = (sz) => ({ name: 'Times New Roman', size: sz, bold: true, color: { argb: 'FFFFFFFF' } });
+  style(wsT.getCell('A1'), { font: TNR(28), fill: 'FF117A65', align: CENTER });
+  style(wsT.getCell('C1'), { font: TNR(28), fill: 'FFE67E22', align: CENTER });
+  const dtitle = wsT.getCell(1, 4); dtitle.value = `CCT — COSTING TEAM REPORT  |  ${monthName.toUpperCase()} ${y}  —  DETAILS (Daily Received / Submitted )`;
+  style(dtitle, { font: { name: 'Arial', size: 14, bold: true, color: { argb: 'FFFFFFFF' } }, fill: 'FF1F4E78', align: CENTERW });
+  wsT.getRow(1).height = 25.5; wsT.getRow(3).height = 36; wsT.getRow(4).height = 18.8; wsT.getRow(5).height = 36; wsT.getRow(6).height = 30;
+  wsT.mergeCells('A3:A6'); wsT.mergeCells('B3:B6'); wsT.mergeCells('C3:C6');
+  [['A3', 'SL NO.'], ['B3', 'DATE'], ['C3', 'DAY']].forEach(([a, t]) => { wsT.getCell(a).value = t; style(wsT.getCell(a), { font: { name: 'Arial', size: 11, bold: true, color: { argb: 'FFFFFFFF' } }, fill: 'FF1F4E78', border: BT, align: CENTERW }); });
+  for (let r = 4; r <= 6; r++) for (let c = 1; c <= 3; c++) style(wsT.getCell(r, c), { fill: 'FF1F4E78', border: BT });
+  wsT.getCell('A7').value = 'TOTAL'; style(wsT.getCell('A7'), { font: { name: 'Arial', size: 11, bold: true }, border: BT });
+  style(wsT.getCell('B7'), { border: BT }); style(wsT.getCell('C7'), { border: BT });
+  // day rows
+  for (let i = 0; i < days; i++) {
+    const r = d0 + i; const ds = serialOf(y, m, 1 + i);
+    const base = { font: { name: 'Calibri', size: 11 }, border: BT, align: CENTER };
+    wsT.getCell(r, 1).value = i + 1; style(wsT.getCell(r, 1), base);
+    wsT.getCell(r, 2).value = toDate(ds); style(wsT.getCell(r, 2), Object.assign({ fmt: 'dd\\-mmm\\-yyyy' }, base));
+    wsT.getCell(r, 3).value = DOW[toDate(ds).getUTCDay()]; style(wsT.getCell(r, 3), base);
+  }
+  const recvTot = [], subTot = [];
+  for (const b of blocks) {
+    const k = b.buyers.length;
+    wsT.mergeCells(3, b.c0, 3, b.c1); const gc = wsT.getCell(3, b.c0); gc.value = b.name;
+    style(gc, { font: { name: 'Arial', size: 11, bold: true, color: { argb: 'FFFFFFFF' } }, fill: 'FF2E75B6', border: BT, align: CENTERW });
+    for (let c = b.c0; c <= b.c1; c++) {
+      const isSub = c > b.c1 - 2;
+      style(wsT.getCell(4, c), { font: { name: 'Calibri', size: 12, bold: true, color: { argb: 'FFFFFFFF' } }, fill: isSub ? 'FFE67E22' : 'FF117A65', border: BT, align: CENTERW });
+    }
+    b.recvCells = []; b.subCells = [];
+    b.buyers.forEach((by, i) => {
+      const c = b.c0 + i * 2;
+      wsT.mergeCells(5, c, 5, c + 1); const bc = wsT.getCell(5, c); bc.value = by.label;
+      style(bc, { font: { name: 'Arial', size: 11, bold: true }, fill: 'FFBDD7EE', border: BT, align: CENTERW }); style(wsT.getCell(5, c + 1), { fill: 'FFBDD7EE', border: BT });
+      [['Received', c], ['Submit', c + 1]].forEach(([t, cc]) => { const x = wsT.getCell(6, cc); x.value = t; style(x, { font: { name: 'Arial', size: 11, bold: true }, fill: 'FFD9E1F2', border: BT, align: CENTERW }); });
+      by.rc = c; by.sc = c + 1; b.recvCells.push(colL(c) + '7'); b.subCells.push(colL(c + 1) + '7');
+      const crit2 = by.wild ? critText(by.label).slice(0, -1) + '*"' : critText(by.label);
+      const rows2 = ext.filter((o) => o.gnum === b.g && lc(o.label) === lc(by.label));
+      let tr = 0, ts = 0;
+      for (let d = 0; d < days; d++) {
+        const r = d0 + d; const ds = serialOf(y, m, 1 + d);
+        const nr = rows2.filter((o) => o.recvS != null && o.recvS >= ds && o.recvS < ds + 1).length;
+        const ns = rows2.filter((o) => o.subEff != null && o.subEff >= ds && o.subEff < ds + 1).length;
+        tr += nr; ts += ns;
+        const common = `${rng('D')},${critText(b.raw)},${rng('E')},${crit2}`;
+        const f1 = `COUNTIFS(${common},${rng('A')},">="&$B${r},${rng('A')},"<"&($B${r}+1))`;
+        const f2 = `COUNTIFS(${common},${rng('H')},">="&$B${r},${rng('H')},"<"&($B${r}+1))`;
+        const c1 = wsT.getCell(r, c), c2 = wsT.getCell(r, c + 1);
+        c1.value = F(f1, nr); c2.value = F(f2, ns);
+        const st = { font: { name: 'Calibri', size: 11 }, border: BT, align: CENTER }; style(c1, st); style(c2, st);
+      }
+      for (const [cc, tv] of [[c, tr], [c + 1, ts]]) {
+        const L = colL(cc); const x = wsT.getCell(7, cc); x.value = F(`SUBTOTAL(9,${L}${d0}:${L}${dN})`, tv);
+        style(x, { font: { name: 'Arial', size: 11, bold: true }, fill: 'FFF2F2F2', border: BT, align: CENTER });
+      }
+      by.tr = tr; by.ts = ts;
+    });
+    b.tr = b.buyers.reduce((s, x) => s + x.tr, 0); b.ts = b.buyers.reduce((s, x) => s + x.ts, 0);
+    const totRf = b.recvCells.join(','), totSf = b.subCells.join(',');
+    if (k >= 2) {
+      wsT.getCell(4, b.c0).value = 'RECEIVED'; wsT.getCell(4, b.c0 + 1).value = F(`SUM(${totRf})`, b.tr);
+      wsT.getCell(4, b.c1 - 1).value = 'SUBMIT'; wsT.getCell(4, b.c1).value = F(`SUM(${totSf})`, b.ts);
+      b.tRcell = colL(b.c0 + 1) + '4'; b.tScell = colL(b.c1) + '4';
+    } else {
+      wsT.getCell(4, b.c0).value = F(b.recvCells[0], b.tr); wsT.getCell(4, b.c1).value = F(b.subCells[0], b.ts);
+      b.tRcell = colL(b.c0) + '4'; b.tScell = colL(b.c1) + '4';
+    }
+    recvTot.push(b.tRcell); subTot.push(b.tScell);
+  }
+  const grandR = blocks.reduce((s, b) => s + b.tr, 0), grandS = blocks.reduce((s, b) => s + b.ts, 0);
+  wsT.getCell('A1').value = F(recvTot.length ? `SUM(${recvTot.join(',')})` : '0', grandR);
+  wsT.getCell('C1').value = F(subTot.length ? `SUM(${subTot.join(',')})` : '0', grandS);
+
+  /* ---- Dashboard ---- */
+  [3, 14, 23.9, 13.7, 14.1, 13.7, 44, 9, 9, 11].forEach((w, i) => { wsD.getColumn(i + 1).width = w; });
+  wsD.mergeCells('B2:J2'); wsD.getCell('B2').value = `CENTRAL COSTING TEAM  |  ${monthName.toUpperCase()} ${y}`;
+  style(wsD.getCell('B2'), { font: { name: 'Arial', size: 16, color: { argb: 'FFFFFFFF' } }, fill: 'FF1F4E78', align: CENTER });
+  const G = D.groups.length, t0 = 9, tN = t0 + G - 1, tr = tN + 1;
+  const stat = (rng2, c0, val, lab, fml) => {
+    wsD.mergeCells(4, c0, 4, c0 + 2); wsD.mergeCells(5, c0, 5, c0 + 2);
+    const a = wsD.getCell(4, c0); a.value = F(fml, val); style(a, { font: { name: 'Arial', size: 20, bold: true, color: { argb: 'FFFFFFFF' } }, fill: 'FF2E75B6', align: CENTER });
+    const b = wsD.getCell(5, c0); b.value = lab; style(b, { font: { name: 'Arial', size: 11, bold: true }, align: CENTER });
+  };
+  const gInfo = D.groups.map((g) => {
+    const rg = ext.filter((o) => o.gnum === g);
+    const recv = rg.filter((o) => o.recvIn).length, sub = rg.filter((o) => o.subEff != null).length;
+    const carry = rg.filter((o) => o.carry);
+    return { g, raw: D.gRaw[g], name: D.gLabel(g), recv, sub, pend: rg.length - sub, carry };
+  });
+  const TR = gInfo.reduce((s, x) => s + x.recv, 0), TS = gInfo.reduce((s, x) => s + x.sub, 0), TP = gInfo.reduce((s, x) => s + x.pend, 0);
+  stat(0, 2, TR, `TOTAL RECEIVED (${monthName}, ${y})`, `D${tr}`); stat(0, 5, TS, 'TOTAL SUBMITTED', `E${tr}`); stat(0, 8, TP, 'TOTAL PENDING', `F${tr}`);
+  wsD.getRow(2).height = 20.2; wsD.getRow(4).height = 26.2;
+  wsD.mergeCells('B7:J7'); wsD.getCell('B7').value = `COSTING SUBMISSION REPORT – ${monthName.toUpperCase()} ${y}`;
+  style(wsD.getCell('B7'), { font: { name: 'Arial', size: 11, bold: true, color: { argb: 'FFFFFFFF' } }, fill: 'FF1F4E78', align: CENTER });
+  wsD.mergeCells('G8:J8');
+  [['B8', 'Sl No.'], ['C8', 'Group'], ['D8', 'Received'], ['E8', 'Submitted'], ['F8', 'Pending'], ['G8', 'Remarks']].forEach(([a, t]) => { wsD.getCell(a).value = t; });
+  for (let c = 2; c <= 10; c++) style(wsD.getCell(8, c), { font: { name: 'Arial', size: 12, bold: true }, fill: 'FFD9E1F2', border: BT, align: CENTER });
+  const fmtRange = (arr) => { const s = arr.map((o) => o.recvS).sort((a, b) => a - b); const a = toDate(s[0]), b = toDate(s[s.length - 1]);
+    const ma = MONTHS[a.getUTCMonth()], mb = MONTHS[b.getUTCMonth()];
+    if (a.getUTCDate() === b.getUTCDate() && ma === mb) return `${a.getUTCDate()} ${ma}`;
+    return ma === mb ? `${a.getUTCDate()}–${b.getUTCDate()} ${ma}` : `${a.getUTCDate()} ${ma} – ${b.getUTCDate()} ${mb}`; };
+  gInfo.forEach((x, i) => {
+    const r = t0 + i; wsD.getRow(r).height = 36.8; wsD.mergeCells(r, 7, r, 10);
+    let remark = '';
+    if (x.carry.length) {
+      const by = new Map(); x.carry.forEach((o) => by.set(o.buyerC, (by.get(o.buyerC) || 0) + 1));
+      const prev = D.prevMonthName;
+      if (by.size === 1) remark = `Includes ${x.carry.length} ${title([...by.keys()][0])} styles carried over from ${prev} (received ${fmtRange(x.carry)}) and submitted in ${monthName}.`;
+      else remark = `Includes ${x.carry.length} styles carried over from ${prev} (${[...by.entries()].sort((a, b) => b[1] - a[1]).map(([k, v]) => v + ' ' + title(k)).join(', ')}) and submitted in ${monthName}.`;
+    }
+    if (x.pend > 0) remark += (remark ? ' ' : '') + `${x.pend} style${x.pend > 1 ? 's' : ''} pending submission at month end.`;
+    if (!remark) remark = `No pending styles. All styles received in ${monthName} were submitted.`;
+    x.remark = remark;
+    const cells = [[2, i + 1], [3, x.name], [4, F(`COUNTIFS(${rng('D')},${critText(x.raw)},${rng('A')},">="&${startF},${rng('A')},"<"&${endF})`, x.recv)],
+      [5, F(`COUNTIFS(${rng('D')},${critText(x.raw)},${rng('H')},"<>")`, x.sub)], [6, F(`COUNTIFS(${rng('D')},${critText(x.raw)})-E${r}`, x.pend)], [7, remark]];
+    cells.forEach(([c, v]) => { const cell = wsD.getCell(r, c); cell.value = v; style(cell, { font: { name: 'Calibri', size: 12 }, border: BT, align: CENTER }); });
+    style(wsD.getCell(r, 7), { font: { name: 'Calibri', size: 12, color: { argb: 'FF0070C0' } }, border: BT, align: { horizontal: 'left', vertical: 'middle', wrapText: true } });
+    for (let c = 8; c <= 10; c++) style(wsD.getCell(r, c), { border: BT });
+  });
+  wsD.getRow(tr).height = 15.8; wsD.mergeCells(tr, 7, tr, 10);
+  wsD.getCell(tr, 3).value = 'TOTAL';
+  [[4, 'D', TR], [5, 'E', TS], [6, 'F', TP]].forEach(([c, L, v]) => { wsD.getCell(tr, c).value = F(`SUM(${L}${t0}:${L}${tN})`, v); });
+  for (let c = 2; c <= 10; c++) style(wsD.getCell(tr, c), { font: { name: 'Arial', size: 12, bold: true }, fill: 'FFF2F2F2', border: BT, align: CENTER });
+  // footnote
+  const carryN = gInfo.reduce((s, x) => s + x.carry.length, 0);
+  let note = '';
+  const canc = extra.cancelled > 0 ? +extra.cancelled : 0;
+  if (carryN > 0) {
+    note = canc ? `Out of ${carryN + canc} pending styles from ${D.prevMonthName}, ${canc} style${canc > 1 ? 's were' : ' was'} cancelled by the Buying Team. The remaining ${carryN} styles were carried over and submitted in ${monthName}` : `${carryN} styles pending from ${D.prevMonthName} were carried over and submitted in ${monthName}`;
+    note += TS > TR ? `, as a result total submitted (${TS}) is higher than total received (${TR}).` : '.';
+  } else if (TP > 0) note = `${TP} style${TP > 1 ? 's are' : ' is'} still pending submission at the end of ${monthName}.`;
+  if (note) { wsD.mergeCells(tr + 2, 2, tr + 2, 10); const n = wsD.getCell(tr + 2, 2); n.value = note; style(n, { font: { name: 'Arial', size: 14, bold: true, color: { argb: 'FFFF0000' } }, align: { vertical: 'middle', wrapText: true } }); wsD.getRow(tr + 2).height = 39; }
+
+  /* ---- Team Member Performance ---- */
+  const persons = []; const seen = new Set();
+  for (const o of rows) { if (o.subEff != null && !seen.has(lc(o.concernC))) { seen.add(lc(o.concernC)); persons.push(o.concernC); } }
+  [3, 26, 12, 3, 20, 12, 3, 22, 12].forEach((w, i) => { wsP.getColumn(i + 1).width = w; });
+  const pc = (k) => 2 + k * 3;
+  persons.forEach((_, k) => { const c = pc(k); wsP.getColumn(c).width = 24; wsP.getColumn(c + 1).width = 12; wsP.getColumn(c + 2).width = 3; });
+  const lastC = Math.max(pc(persons.length - 1) + 1, 9);
+  wsP.mergeCells(1, 2, 1, lastC); wsP.getCell(1, 2).value = `TEAM MEMBER PERFORMANCE DETAIL — ${monthName.toUpperCase()} ${y}`;
+  style(wsP.getCell(1, 2), { font: { name: 'Arial', size: 14, bold: true, color: { argb: 'FFFFFFFF' } }, fill: 'FF1F4E78', align: CENTER }); wsP.getRow(1).height = 18;
+  const med = { style: 'medium', color: { argb: 'FF000000' } };
+  persons.forEach((p, k) => {
+    const c = pc(k);
+    const cnt = new Map();
+    rows.filter((o) => o.subEff != null && lc(o.concernC) === lc(p)).forEach((o) => cnt.set(lc(o.buyerC), { b: o.buyerC, n: (cnt.get(lc(o.buyerC)) || { n: 0 }).n + 1 }));
+    const list = [...cnt.values()].sort((a, b) => b.n - a.n || a.b.localeCompare(b.b));
+    wsP.mergeCells(3, c, 3, c + 1); wsP.getCell(3, c).value = p;
+    style(wsP.getCell(3, c), { font: { name: 'Arial', size: 12, bold: true, color: { argb: 'FFFFFFFF' } }, fill: 'FF2E75B6', border: { top: med, left: med, right: med }, align: CENTER });
+    style(wsP.getCell(3, c + 1), { fill: 'FF2E75B6', border: { top: med, right: med } });
+    wsP.getCell(4, c).value = 'Buyer'; wsP.getCell(4, c + 1).value = 'Submitted';
+    style(wsP.getCell(4, c), { font: { name: 'Arial', size: 12, bold: true }, fill: 'FFD9E1F2', border: { left: med }, align: CENTER });
+    style(wsP.getCell(4, c + 1), { font: { name: 'Arial', size: 12, bold: true }, fill: 'FFD9E1F2', border: { right: med }, align: CENTER });
+    list.forEach((x, i) => {
+      const r = 5 + i; const z = i % 2 === 1 ? 'FFF2F2F2' : undefined;
+      wsP.getCell(r, c).value = x.b; wsP.getCell(r, c + 1).value = F(`COUNTIFS(${rng('B')},${critText(p)},${rng('E')},${critText(x.b)},${rng('H')},"<>")`, x.n);
+      style(wsP.getCell(r, c), { font: { name: 'Calibri', size: 12 }, fill: z, border: { left: med } });
+      style(wsP.getCell(r, c + 1), { font: { name: 'Calibri', size: 12 }, fill: z, border: { right: med } });
+    });
+    const tr2 = 5 + list.length, L = colL(c + 1);
+    wsP.getCell(tr2, c).value = 'TOTAL'; wsP.getCell(tr2, c + 1).value = F(list.length ? `SUM(${L}5:${L}${tr2 - 1})` : '0', list.reduce((s, x) => s + x.n, 0));
+    style(wsP.getCell(tr2, c), { font: { name: 'Arial', size: 12, bold: true }, fill: 'FFFFFF00', border: { left: med, bottom: med } });
+    style(wsP.getCell(tr2, c + 1), { font: { name: 'Arial', size: 12, bold: true }, fill: 'FFFFFF00', border: { right: med, bottom: med } });
+  });
+
+  return { wb, stats: { rows: rows.length, received: TR, submitted: TS, pending: TP, carry: carryN, blocks: blocks.map((b) => ({ g: b.name, recv: b.tr, sub: b.ts, buyers: b.buyers.map((x) => x.label) })), persons } };
+}
+
+/* =========================================================
+   REPORT 2 : KPI SCORE (HR)
+   ========================================================= */
+const BUCKETS = [[3.5, 100, '≤ 3.5 Days'], [4, 90, '4 Days'], [4.5, 80, '4.5 Days'], [5, 70, '5 Days'], [5.5, 60, '5.5 Days'], [6, 50, '≥ 6 Days']];
+function bucketOf(dec) { const b = Math.round(dec * 2) / 2; return Math.min(6, Math.max(3.5, b)); }
+
+function buildHR(ExcelJS, D, extra) {
+  extra = extra || {};
+  const { y, m, monthName } = D;
+  const rows = D.ext; const n = rows.length; const L = n + 1;
+  const wb = new ExcelJS.Workbook(); wb.creator = 'CCT Report Generator'; wb.calcProperties = { fullCalcOnLoad: true };
+  const wsS = wb.addWorksheet('Summary', { pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 }, views: [{ showGridLines: false }] });
+  const wsT = wb.addWorksheet('Details', { views: [{ state: 'frozen', ySplit: 1, topLeftCell: 'A2', showGridLines: false }] });
+  const wsK = wb.addWorksheet('KPI POLICY', { pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 }, views: [{ showGridLines: false }] });
+
+  /* ---- Details ---- */
+  const heads = ['Inquiry \nReceived Date', 'Concern Name', 'Buying Team', 'Group Name', 'Buyer/Name', 'Style Name', 'Submission Date', 'Working Days (Inquiry Received Date - Submission Date)', 'Remarks/Note', 'Delay Team', 'Delay Reason', 'Supplier Type', 'SC G.Sheet', 'Price Query \nGiven Date', 'Price Received Date', 'Supply Chain take days to give price', 'Notification sent to IE (Declaration Date)', 'CM Received Date', 'IE take days to give CM', 'Notification sent to CAD (Declaration Date)', 'Marker Received Date', 'CAD take days to give Marker', 'Status', 'Delay Attribution', 'Costing Format Type', 'Working Days (Decimal)'];
+  [16, 14.4, 20, 22, 16, 18, 23.9, 28, 28, 22.9, 30, 14, 16, 18, 16, 22, 18, 16, 24.4, 28, 22.1, 20, 12, 16, 16, 16].forEach((w, i) => { wsT.getColumn(i + 1).width = w; });
+  heads.forEach((t, i) => { const c = wsT.getCell(1, i + 1); c.value = t; style(c, { font: { name: 'Arial', size: 10, bold: true, color: { argb: 'FFFFFFFF' } }, fill: i === 25 ? 'FF7F7F7F' : 'FF1F4E78', border: BT, align: CENTERW }); });
+  wsT.getRow(1).height = 51;
+  const dtc = (v) => { const s = toSerial(v); return s != null ? toDate(s) : (v == null ? null : v); };
+  const keepDays = (v) => v;
+  rows.forEach((o, i) => {
+    const r = i + 2;
+    const vals = [dtc(o.recvS), o.concernC, norm(o.team), o.groupC, o.buyerC, o.style == null ? '' : o.style, o.subEff != null ? toDate(o.subEff) : null, o.wdTxt, o.remarks, o.delayTeamN || null, o.delayReason, o.supplier, o.sc, dtc(o.pqGiven), dtc(o.priceRecv), keepDays(o.scDays), dtc(o.ieNotif), dtc(o.cmRecv), keepDays(o.ieDays), dtc(o.cadNotif), dtc(o.markerRecv), keepDays(o.cadDays), o.status, o.attr, norm(o.fmt) || null, o.dec];
+    vals.forEach((v, j) => {
+      const c = wsT.getCell(r, j + 1);
+      if (v !== null && v !== undefined && v !== '') c.value = (typeof v === 'object' && !(v instanceof Date)) ? String(v) : v;
+      style(c, { font: { name: 'Arial', size: 10 }, border: BT, align: { vertical: 'middle' } });
+      if (v instanceof Date) c.numFmt = 'yyyy\\-mm\\-dd\\ hh:mm';
+    });
+    if (o.dec != null) wsT.getCell(r, 26).numFmt = '0.00';
+  });
+  wsT.autoFilter = { from: { row: 1, column: 1 }, to: { row: Math.max(L, 2), column: 26 } };
+  const cfFill = (argb) => ({ fill: { type: 'pattern', pattern: 'solid', bgColor: { argb } } });
+  wsT.addConditionalFormatting({ ref: `J2:J${Math.max(L, 2)}`, rules: [
+    { type: 'expression', priority: 1, formulae: ['ISNUMBER(SEARCH("Needs Review",J2))'], style: cfFill('FFFFFF00') },
+    { type: 'expression', priority: 2, formulae: ['ISNUMBER(SEARCH("Costing",J2))'], style: cfFill('FFF4CCCC') },
+    { type: 'expression', priority: 3, formulae: ['ISNUMBER(SEARCH("CAD",J2))'], style: cfFill('FFFCE4D6') },
+    { type: 'expression', priority: 4, formulae: ['ISNUMBER(SEARCH("IE",J2))'], style: cfFill('FFE2D6F3') },
+    { type: 'expression', priority: 5, formulae: ['ISNUMBER(SEARCH("Supply Chain",J2))'], style: cfFill('FFD9E1F2') },
+    { type: 'expression', priority: 6, formulae: ['ISNUMBER(SEARCH("Buying",J2))'], style: cfFill('FFFFF2CC') }] });
+  wsT.addConditionalFormatting({ ref: `W2:W${Math.max(L, 2)}`, rules: [
+    { type: 'cellIs', operator: 'equal', priority: 7, formulae: ['"On Time"'], style: Object.assign(cfFill('FFC6EFCE'), { font: { color: { argb: 'FF006100' } } }) },
+    { type: 'cellIs', operator: 'equal', priority: 8, formulae: ['"Delayed"'], style: Object.assign(cfFill('FFFFC7CE'), { font: { color: { argb: 'FF9C0006' } } }) },
+    { type: 'cellIs', operator: 'equal', priority: 9, formulae: ['"Pending"'], style: Object.assign(cfFill('FFF2F2F2'), { font: { color: { argb: 'FF7F7F7F' } } }) }] });
+  wsT.addConditionalFormatting({ ref: `X2:X${Math.max(L, 2)}`, rules: [
+    { type: 'cellIs', operator: 'equal', priority: 10, formulae: ['"Costing Team"'], style: Object.assign(cfFill('FFFFC7CE'), { font: { color: { argb: 'FF9C0006' } } }) },
+    { type: 'cellIs', operator: 'equal', priority: 11, formulae: ['"Other Team"'], style: cfFill('FFFCE4D6') }] });
+
+  /* ---- numbers ---- */
+  const subm = rows.filter((o) => o.status !== 'Pending');
+  const nRecv = rows.filter((o) => o.recvS != null).length, nSub = subm.length;
+  const nPend = rows.length - nSub, nOn = rows.filter((o) => o.status === 'On Time').length, nDel = rows.filter((o) => o.status === 'Delayed').length;
+  const nOwn = rows.filter((o) => o.attr === 'Costing Team').length, nOther = rows.filter((o) => o.attr === 'Other Team').length;
+  const avgAll = nSub ? subm.reduce((s, o) => s + o.dec, 0) / nSub : 0;
+  const del = rows.filter((o) => o.status === 'Delayed'); const avgDel = del.length ? del.reduce((s, o) => s + o.dec, 0) / del.length : 0;
+  const findings = +extra.findings || 0;
+  const bk = [0, 0, 0, 0, 0, 0];
+  rows.filter((o) => o.attr === 'Costing Team').forEach((o) => { const b = bucketOf(o.dec); const idx = BUCKETS.findIndex((x) => x[0] === b); if (idx > 0) bk[idx]++; });
+  bk[0] = nSub - bk.slice(1).reduce((s, v) => s + v, 0);
+  const sumStyles = bk.reduce((s, v) => s + v, 0);
+  const onTimeScore = sumStyles ? BUCKETS.reduce((s, b, i) => s + b[1] * bk[i], 0) / sumStyles : 0;
+  const acc = sumStyles ? 1 - findings / sumStyles : 1;
+  const accScore = acc >= 1 ? 100 : acc >= 0.95 ? 95 : acc >= 0.9 ? 90 : 80;
+  const overall = onTimeScore * 0.75 + accScore * 0.25;
+  // delay-team table
+  const tm = new Map();
+  del.forEach((o) => { const k = o.delayTeamN || ''; tm.set(k, (tm.get(k) || 0) + 1); });
+  const teams = [...tm.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  const dR = (c) => `Details!$${c}$2:$${c}$${Math.max(L, 2)}`;
+
+  /* ---- KPI POLICY ---- */
+  [3, 52, 12, 10, 20.4, 10, 12, 12, 12, 10, 12, 12, 12, 12, 12, 12].forEach((w, i) => { wsK.getColumn(i + 1).width = w; });
+  const cal = (sz, b, col, fl, al) => ({ font: { name: 'Calibri', size: sz, bold: !!b, color: { argb: col || 'FF000000' } }, fill: fl, border: BT, align: al || CENTERW });
+  wsK.mergeCells('B2:C2'); wsK.getCell('B2').value = 'KPI SCORING POLICY — CENTRAL COSTING'; style(wsK.getCell('B2'), { font: { name: 'Calibri', size: 16, bold: true }, fill: 'FFFFFF00', align: CENTERW }); wsK.getRow(2).height = 43.5;
+  wsK.mergeCells('B4:C4'); wsK.getCell('B4').value = 'ON-TIME COSTING SUBMISSION'; style(wsK.getCell('B4'), cal(12, true, null, 'FF92D050')); style(wsK.getCell('C4'), cal(12, true, null, 'FF92D050'));
+  wsK.getCell('B5').value = 'Delivery Days'; wsK.getCell('C5').value = 'Score'; style(wsK.getCell('B5'), cal(13, true)); style(wsK.getCell('C5'), cal(13, true));
+  wsK.getCell('D5').value = 'Days'; wsK.getCell('F5').value = 'Style'; wsK.getCell('H5').value = 'Style × Score'; wsK.getCell('I5').value = 'On-Time Score'; wsK.getCell('K5').value = 'Days*Style';
+  const bounds = [null, [3.75, 4.25], [4.25, 4.75], [4.75, 5.25], [5.25, 5.75], [5.75, null]];
+  BUCKETS.forEach((b, i) => {
+    const r = 6 + i;
+    wsK.getCell(r, 2).value = b[2]; wsK.getCell(r, 3).value = b[1]; wsK.getCell(r, 4).value = b[0];
+    style(wsK.getCell(r, 2), cal(13, false)); style(wsK.getCell(r, 3), cal(13, true)); wsK.getRow(r).height = 21.8;
+    if (i === 0) wsK.getCell(r, 6).value = F(`Summary!C5-SUM(F7:F11)`, bk[0]);
+    else { const [lo, hi] = bounds[i]; wsK.getCell(r, 6).value = F(`COUNTIFS(${dR('X')},"Costing Team",${dR('Z')},">=${lo}"${hi != null ? `,${dR('Z')},"<${hi}"` : ''})`, bk[i]); }
+    style(wsK.getCell(r, 6), { font: { name: 'Times New Roman', size: 12 }, border: BT, align: { horizontal: 'center' } });
+    wsK.getCell(r, 8).value = F(`C${r}*F${r}`, b[1] * bk[i]); wsK.getCell(r, 11).value = F(`F${r}*D${r}`, bk[i] * b[0]);
+  });
+  const sH = BUCKETS.reduce((s, b, i) => s + b[1] * bk[i], 0), sK = BUCKETS.reduce((s, b, i) => s + b[0] * bk[i], 0);
+  wsK.mergeCells('B12:C12'); wsK.getCell('B12').value = 'Formula:  On-Time Score = Σ(Styles × Score per bucket) ÷ Total Styles'; style(wsK.getCell('B12'), cal(12, true, null, null, { horizontal: 'left', vertical: 'middle', wrapText: true }));
+  wsK.getCell('F12').value = F('SUM(F6:F11)', sumStyles); wsK.getCell('H12').value = F('SUM(H6:H11)', sH);
+  wsK.getCell('I12').value = F('IFERROR(H12/F12,0)', onTimeScore); wsK.getCell('K12').value = F('SUM(K6:K11)', sK);
+  wsK.getCell('L12').value = F('IFERROR(K12/F12,0)', sumStyles ? sK / sumStyles : 0); wsK.getCell('M12').value = F('L12-D6', (sumStyles ? sK / sumStyles : 0) - 3.5);
+  wsK.getCell('N12').value = F('M12/0.5', ((sumStyles ? sK / sumStyles : 0) - 3.5) / 0.5); wsK.getCell('O12').value = F('N12*10', ((sumStyles ? sK / sumStyles : 0) - 3.5) * 20);
+  wsK.getCell('P12').value = F('C6-O12', 100 - ((sumStyles ? sK / sumStyles : 0) - 3.5) * 20);
+  ['F12', 'H12', 'K12', 'L12', 'M12', 'N12', 'O12', 'P12'].forEach((a) => { style(wsK.getCell(a), { font: { name: 'Calibri', size: 11 } }); });
+  ['I12', 'L12'].forEach((a) => style(wsK.getCell(a), { font: { name: 'Calibri', size: 11 }, fill: 'FFFFFF00' })); wsK.getRow(12).height = 24;
+  wsK.mergeCells('B14:C14'); wsK.getCell('B14').value = 'ACCURACY OF COSTING'; style(wsK.getCell('B14'), cal(12, true, null, 'FF92D050')); style(wsK.getCell('C14'), cal(12, true, null, 'FF92D050'));
+  wsK.getCell('E14').value = 'Findings style';
+  wsK.getCell('B15').value = 'Accuracy %'; wsK.getCell('C15').value = 'Score'; style(wsK.getCell('B15'), cal(11, true)); style(wsK.getCell('C15'), cal(11, true));
+  [['100%', 100], ['95–99%', 95], ['90–94%', 90], ['< 90%', 80]].forEach(([a, b], i) => { const r = 16 + i; wsK.getCell(r, 2).value = a; wsK.getCell(r, 3).value = b; style(wsK.getCell(r, 2), cal(11, false)); style(wsK.getCell(r, 3), cal(11, true)); wsK.getRow(r).height = 24; });
+  wsK.getCell('E16').value = F('Summary!C10', findings); wsK.getCell('G16').value = F('IFERROR(1-(E16/F12),1)', acc); wsK.getCell('G16').numFmt = '0.0%';
+  wsK.mergeCells('B20:C20'); wsK.getCell('B20').value = 'Formula:  Accuracy % = (Total Styles − Mistake Styles) ÷ Total Styles × 100'; style(wsK.getCell('B20'), cal(11, true, null, 'FFDCE6F1', { horizontal: 'left', vertical: 'middle', wrapText: true })); wsK.getRow(20).height = 24;
+  wsK.mergeCells('B21:C21'); wsK.getCell('B21').value = 'Example: 100 total, 3 mistakes → (100−3)÷100 = 97 → Score 95'; style(wsK.getCell('B21'), cal(10, true, 'FFFF0000', null, { horizontal: 'left', vertical: 'middle', wrapText: true }));
+  wsK.mergeCells('B23:C23'); wsK.getCell('B23').value = 'OVERALL COSTING TEAM KPI SCORE — WEIGHTS'; style(wsK.getCell('B23'), cal(12, true, null, 'FF92D050', { horizontal: 'left', vertical: 'middle', wrapText: true })); wsK.getRow(23).height = 24;
+  wsK.getCell('B24').value = 'Component'; wsK.getCell('C24').value = 'Weight';
+  ['B24', 'C24'].forEach((a) => style(wsK.getCell(a), cal(11, true, 'FFFFFFFF', 'FF2F5597')));
+  wsK.getCell('B25').value = 'On-Time Costing Submission'; wsK.getCell('C25').value = 0.75; wsK.getCell('B26').value = 'Accuracy of Costing'; wsK.getCell('C26').value = 0.25;
+  [25, 26].forEach((r) => { style(wsK.getCell(r, 2), cal(12, false)); style(wsK.getCell(r, 3), { font: { name: 'Calibri', size: 12, bold: true, color: { argb: 'FF0000FF' } }, border: BT, align: CENTERW, fmt: '0%' }); });
+  wsK.getCell('B27').value = 'Total'; wsK.getCell('C27').value = F('C25+C26', 1); style(wsK.getCell('B27'), cal(12, true, null, 'FFDCE6F1')); style(wsK.getCell('C27'), { font: { name: 'Calibri', size: 12, bold: true }, fill: 'FFDCE6F1', border: BT, align: CENTERW, fmt: '0%' });
+  wsK.getCell('E25').value = F('I12*C25', onTimeScore * 0.75); wsK.getCell('E26').value = F('Summary!C20*C26', accScore * 0.25); wsK.getCell('E27').value = F('SUM(E25:E26)', overall);
+  wsK.getCell('E25').numFmt = '0.0'; wsK.getCell('E26').numFmt = '0.0'; wsK.getCell('E27').numFmt = '0.0';
+  wsK.getCell('B29').value = 'Notes: Styles delayed by the Costing Team are placed in the bucket nearest to their working days (rounded to 0.5 day); all other styles score 100. Blue cells are inputs.';
+  style(wsK.getCell('B29'), { font: { name: 'Calibri', size: 10, italic: true, color: { argb: 'FF595959' } } });
+
+  /* ---- Summary ---- */
+  [7.4, 56.9, 18.9, 16, 41.6, 16].forEach((w, i) => { wsS.getColumn(i + 1).width = w; });
+  wsS.mergeCells('B1:H1'); wsS.getCell('B1').value = `CENTRAL COSTING TEAM DELAY ANALYSIS (${monthName.toUpperCase()} ${y})`;
+  style(wsS.getCell('B1'), { font: { name: 'Arial', size: 20, bold: true }, fill: 'FFEBF1DE', align: CENTER }); wsS.getRow(1).height = 26.2;
+  const TNR12 = (b, col) => ({ name: 'Times New Roman', size: 12, bold: !!b, color: col ? { argb: col } : undefined });
+  const sect = (r, text, c1) => { wsS.mergeCells(r, 2, r, c1); wsS.getCell(r, 2).value = text; for (let c = 2; c <= c1; c++) style(wsS.getCell(r, c), { font: { name: 'Times New Roman', size: 14, bold: true, color: { argb: 'FFFFFFFF' } }, fill: 'FF4F81BD', border: BT, align: CENTER }); wsS.getRow(r).height = 20.2; };
+  sect(3, 'DELAY STATUS OVERVIEW', 3); sect(15, 'COSTING TEAM KPI SCORE', 3);
+  const line = (r, label, val, fmt, extraStyle) => { const a = wsS.getCell(r, 2), b = wsS.getCell(r, 3); a.value = label; b.value = val; style(a, { font: TNR12(false), border: BT }); style(b, Object.assign({ font: TNR12(true, 'FF002060'), border: BT, fmt }, extraStyle || {})); wsS.getRow(r).height = 18.8; };
+  line(4, 'Total Styles Received', F(`COUNTA(Details!A2:A${Math.max(L, 2)})`, nRecv));
+  line(5, 'Total Styles Submitted', F(`COUNTA(Details!G2:G${Math.max(L, 2)})`, nSub));
+  line(6, 'Pending Submission', F(`COUNTIF(${dR('W')},"Pending")`, nPend));
+  line(7, 'On Time (≤ 3 Days 4 Hrs 30 Min)', F(`COUNTIF(${dR('W')},"On Time")`, nOn));
+  line(8, 'Delayed (> 3 Days 4 Hrs 30 Min)', F(`COUNTIF(${dR('W')},"Delayed")`, nDel));
+  line(9, 'Delay Rate (Delayed / Submitted)', F('IFERROR(C8/C5,0)', nSub ? nDel / nSub : 0), '0.0%', { fill: 'FFFFFF00' });
+  line(10, 'Buying Team Findings (input)', findings, '0.00', { font: { name: 'Times New Roman', size: 12, bold: true, color: { argb: 'FF0000FF' } } });
+  line(11, 'Findings Rate', F('IFERROR(C10/C4,0)', nRecv ? findings / nRecv : 0), '0.0%');
+  line(12, 'Avg Working Days (all submitted styles)', F(`IFERROR(AVERAGEIFS(${dR('Z')},${dR('W')},"<>Pending"),0)`, avgAll), '0.00');
+  line(13, 'Avg Working Days (delayed styles only)', F(`IFERROR(AVERAGEIFS(${dR('Z')},${dR('W')},"Delayed"),0)`, avgDel), '0.00');
+  line(16, 'Styles Delayed — Costing Team (own fault)', F(`COUNTIF(${dR('X')},"Costing Team")`, nOwn));
+  line(17, 'Styles Delayed — Other Teams', F(`COUNTIF(${dR('X')},"Other Team")`, nOther));
+  line(18, 'On-Time Submission Score (policy)', F("'KPI POLICY'!I12", onTimeScore), '0.0');
+  line(19, 'Accuracy of Costing (%)', F("'KPI POLICY'!G16", acc), '0%');
+  line(20, 'Accuracy Score (policy)', F("IF(C19>=1,'KPI POLICY'!C16,IF(C19>=0.95,'KPI POLICY'!C17,IF(C19>=0.9,'KPI POLICY'!C18,'KPI POLICY'!C19)))", accScore), '0');
+  line(21, 'Costing Team KPI Score (overall)', F("C18*'KPI POLICY'!C25+C20*'KPI POLICY'!C26", overall), '0.0', { fill: 'FF92D050' });
+  wsS.getRow(2).height = 18.8;
+  // delay breakdown
+  sect(24, 'DELAY BREAKDOWN BY TEAM ', 5);
+  ['Delay Team', 'Styles Delayed', '% of Total Delayed Styles', '% of Total Submitted Styles'].forEach((t, i) => { const c = wsS.getCell(25, 2 + i); c.value = t; style(c, { font: TNR12(true), fill: 'FFE6B8B7', border: BT, align: CENTERW }); });
+  wsS.getRow(25).height = 81;
+  const e0 = 26, eN = e0 + Math.max(teams.length, 1) - 1;
+  teams.forEach(([t, c], i) => {
+    const r = e0 + i; wsS.getRow(r).height = 18.8;
+    wsS.getCell(r, 2).value = t || 'Not specified';
+    wsS.getCell(r, 3).value = F(t ? `COUNTIFS(${dR('J')},${critText(t)},${dR('W')},"Delayed")` : `COUNTIFS(${dR('J')},"=",${dR('W')},"Delayed")`, c);
+    wsS.getCell(r, 4).value = F(`IFERROR(C${r}/$C$8,0)`, nDel ? c / nDel : 0); wsS.getCell(r, 5).value = F(`IFERROR(C${r}/$C$5,0)`, nSub ? c / nSub : 0);
+    style(wsS.getCell(r, 2), { font: TNR12(false), border: BT }); style(wsS.getCell(r, 3), { font: TNR12(false), border: BT });
+    style(wsS.getCell(r, 4), { font: TNR12(false), border: BT, fmt: '0.0%' }); style(wsS.getCell(r, 5), { font: TNR12(false), border: BT, fmt: '0.0%' });
+  });
+  const tt = eN + 1; wsS.getRow(tt).height = 30;
+  wsS.getCell(tt, 2).value = 'Total'; wsS.getCell(tt, 3).value = F(`SUM(C${e0}:C${eN})`, nDel);
+  wsS.getCell(tt, 4).value = F(`SUM(D${e0}:D${eN})`, nDel ? 1 : 0); wsS.getCell(tt, 5).value = F(`SUM(E${e0}:E${eN})`, nSub ? nDel / nSub : 0);
+  for (let c = 2; c <= 5; c++) style(wsS.getCell(tt, c), { font: { name: 'Times New Roman', size: 12, bold: true, color: { argb: 'FFFFFFFF' } }, fill: 'FF7F7F7F', border: BT, align: CENTER, fmt: c === 4 ? '0%' : (c === 5 ? '0%' : undefined) });
+  if (teams.length) wsS.addConditionalFormatting({ ref: `D${e0}:D${eN}`, rules: [{ type: 'colorScale', priority: 20, cfvo: [{ type: 'min' }, { type: 'max' }], color: [{ argb: 'FFFFFFFF' }, { argb: 'FFFF6961' }] }] });
+  // ERP table
+  const erpT = tt + 3; sect(erpT, 'ERP Costing Format', 5);
+  ['Buyer Name', 'Status', 'Concern Team', 'Concern person'].forEach((t, i) => { const c = wsS.getCell(erpT + 1, 2 + i); c.value = t; style(c, { font: { name: 'Times New Roman', size: 12, bold: true, color: { argb: 'FFFFFFFF' } }, fill: 'FF4F81BD', border: BT, align: CENTERW }); });
+  wsS.getRow(erpT + 1).height = 40.5;
+  const erp = (extra.erp || []).filter((r) => r && (r[0] || r[1] || r[2] || r[3]));
+  (erp.length ? erp : [['', '', '', '']]).forEach((r0, i) => { const r = erpT + 2 + i; wsS.getRow(r).height = 33.8;
+    r0.forEach((v, j) => { const c = wsS.getCell(r, 2 + j); if (v) c.value = v; style(c, { font: TNR12(false), border: BT, align: { vertical: 'middle', wrapText: true } }); }); });
+
+  const chart = teams.length ? { catRef: `Summary!$B$${e0}:$B$${eN}`, barRef: `Summary!$C$${e0}:$C$${eN}`, lineRef: `Summary!$E$${e0}:$E$${eN}`,
+    cats: teams.map((t) => t[0] || 'Not specified'), bars: teams.map((t) => t[1]), line: teams.map((t) => (nSub ? t[1] / nSub : 0)) } : null;
+  const warns = D.warnings.slice();
+  const unspec = del.filter((o) => !o.delayTeamN).length;
+  if (unspec) warns.push(unspec + ' delayed style(s) have no Delay Team in the raw data. They are counted as "Other Team" and shown as "Not specified" in the breakdown — please check them.');
+  return { wb, chart, warnings: warns, stats: { total: n, received: nRecv, submitted: nSub, pending: nPend, onTime: nOn, delayed: nDel, own: nOwn, other: nOther, onTimeScore, acc, accScore, overall, avgAll, avgDel, buckets: bk, teams } };
+}
+
+/* chart injection (ExcelJS cannot write charts) */
+function chartXml(ch) {
+  const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const strC = (a) => `<c:strCache><c:ptCount val="${a.length}"/>${a.map((v, i) => `<c:pt idx="${i}"><c:v>${esc(v)}</c:v></c:pt>`).join('')}</c:strCache>`;
+  const numC = (a, f) => `<c:numCache><c:formatCode>${f}</c:formatCode><c:ptCount val="${a.length}"/>${a.map((v, i) => `<c:pt idx="${i}"><c:v>${v}</c:v></c:pt>`).join('')}</c:numCache>`;
+  const tx = (sz, b) => `<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="${sz}" b="${b}"/></a:pPr><a:endParaRPr lang="en-US"/></a:p></c:txPr>`;
+  const cat = `<c:cat><c:strRef><c:f>${ch.catRef}</c:f>${strC(ch.cats)}</c:strRef></c:cat>`;
+  return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<c:chartSpace xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><c:roundedCorners val="0"/><c:chart><c:title><c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="1400" b="1"/></a:pPr><a:r><a:rPr lang="en-US" sz="1400" b="1"/><a:t>DELAY BREAKDOWN BY TEAM</a:t></a:r></a:p></c:rich></c:tx><c:overlay val="0"/></c:title><c:autoTitleDeleted val="0"/><c:plotArea><c:layout/>
+<c:barChart><c:barDir val="col"/><c:grouping val="clustered"/><c:varyColors val="0"/><c:ser><c:idx val="0"/><c:order val="0"/><c:tx><c:v>Styles Delayed</c:v></c:tx><c:spPr><a:solidFill><a:srgbClr val="4F81BD"/></a:solidFill></c:spPr><c:invertIfNegative val="0"/><c:dLbls><c:dLblPos val="outEnd"/><c:showLegendKey val="0"/><c:showVal val="1"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="0"/><c:showBubbleSize val="0"/></c:dLbls>${cat}<c:val><c:numRef><c:f>${ch.barRef}</c:f>${numC(ch.bars, 'General')}</c:numRef></c:val></c:ser><c:gapWidth val="120"/><c:axId val="111111"/><c:axId val="222222"/></c:barChart>
+<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/><c:ser><c:idx val="1"/><c:order val="1"/><c:tx><c:v>% of Total Submitted Styles</c:v></c:tx><c:spPr><a:ln w="28575"><a:solidFill><a:srgbClr val="9BBB59"/></a:solidFill></a:ln></c:spPr><c:marker><c:symbol val="circle"/><c:size val="5"/></c:marker><c:dLbls><c:numFmt formatCode="0.0%" sourceLinked="0"/><c:dLblPos val="t"/><c:showLegendKey val="0"/><c:showVal val="1"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="0"/><c:showBubbleSize val="0"/></c:dLbls>${cat}<c:val><c:numRef><c:f>${ch.lineRef}</c:f>${numC(ch.line, '0.0%')}</c:numRef></c:val><c:smooth val="0"/></c:ser><c:marker val="1"/><c:axId val="333333"/><c:axId val="444444"/></c:lineChart>
+<c:catAx><c:axId val="111111"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/><c:numFmt formatCode="General" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/>${tx(900, 0)}<c:crossAx val="222222"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/><c:noMultiLvlLbl val="0"/></c:catAx>
+<c:valAx><c:axId val="222222"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="l"/><c:majorGridlines><c:spPr><a:ln><a:solidFill><a:srgbClr val="D9D9D9"/></a:solidFill></a:ln></c:spPr></c:majorGridlines><c:numFmt formatCode="General" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:crossAx val="111111"/><c:crosses val="autoZero"/><c:crossBetween val="between"/></c:valAx>
+<c:catAx><c:axId val="333333"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="1"/><c:axPos val="b"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:crossAx val="444444"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/><c:noMultiLvlLbl val="0"/></c:catAx>
+<c:valAx><c:axId val="444444"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="r"/><c:numFmt formatCode="0.0%" sourceLinked="0"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="nextTo"/><c:crossAx val="333333"/><c:crosses val="max"/><c:crossBetween val="between"/></c:valAx>
+</c:plotArea><c:legend><c:legendPos val="b"/><c:overlay val="0"/></c:legend><c:plotVisOnly val="1"/><c:dispBlanksAs val="gap"/></c:chart></c:chartSpace>`;
+}
+
+async function writeXlsx(JSZip, wb, chart) {
+  let buf = await wb.xlsx.writeBuffer();
+  if (!chart) return buf;
+  const z = await JSZip.loadAsync(buf);
+  const sheetPath = 'xl/worksheets/sheet1.xml';
+  let xml = await z.file(sheetPath).async('string');
+  const rid = 'rIdCctChart1';
+  const tag = `<drawing r:id="${rid}"/>`;
+  if (/<extLst/.test(xml)) xml = xml.replace('<extLst', tag + '<extLst'); else xml = xml.replace('</worksheet>', tag + '</worksheet>');
+  z.file(sheetPath, xml);
+  const relPath = 'xl/worksheets/_rels/sheet1.xml.rels';
+  const relItem = `<Relationship Id="${rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/drawing1.xml"/>`;
+  if (z.file(relPath)) { let r = await z.file(relPath).async('string'); r = r.replace('</Relationships>', relItem + '</Relationships>'); z.file(relPath, r); }
+  else z.file(relPath, `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${relItem}</Relationships>`);
+  z.file('xl/drawings/drawing1.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><xdr:twoCellAnchor><xdr:from><xdr:col>5</xdr:col><xdr:colOff>336176</xdr:colOff><xdr:row>20</xdr:row><xdr:rowOff>201706</xdr:rowOff></xdr:from><xdr:to><xdr:col>16</xdr:col><xdr:colOff>56030</xdr:colOff><xdr:row>40</xdr:row><xdr:rowOff>112059</xdr:rowOff></xdr:to><xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="2" name="Delay Chart"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm><a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart r:id="rId1"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor></xdr:wsDr>`);
+  z.file('xl/drawings/_rels/drawing1.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart1.xml"/></Relationships>`);
+  z.file('xl/charts/chart1.xml', chartXml(chart));
+  let ct = await z.file('[Content_Types].xml').async('string');
+  ct = ct.replace('</Types>', '<Override PartName="/xl/drawings/drawing1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/><Override PartName="/xl/charts/chart1.xml" ContentType="application/vnd.openxmlformats-officedocument.drawingml.chart+xml"/></Types>');
+  z.file('[Content_Types].xml', ct);
+  return await z.generateAsync({ type: 'uint8array', compression: 'DEFLATE' });
+}
+
+root.CCT = { MONTHS, readRaw, availableMonths, buildMonth, buildShohidul, buildHR, writeXlsx, workingDays };
+if (typeof module !== 'undefined') module.exports = root.CCT;
+})(typeof window !== 'undefined' ? window : globalThis);
+
+</script>
+<script>
+(function(){
+  var $ = function(s){ return document.querySelector(s); };
+  var raw = null, months = [], fileName = '', dl = null;
+  var XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  var tick = function(){ return new Promise(function(r){ setTimeout(r, 30); }); };
+  var nf = new Intl.NumberFormat('en-US');
+
+  try { if (window.claude && window.claude.use) window.claude.use('downloads').then(function(x){ dl = x; }).catch(function(){}); } catch(e){}
+
+  function setStatus(el, msg, kind){
+    el.className = 'status' + (kind === 'err' ? ' err' : '');
+    el.textContent = '';
+    if (kind === 'busy'){ var s = document.createElement('span'); s.className = 'spin'; el.appendChild(s); }
+    el.appendChild(document.createTextNode(msg || ''));
+  }
+  function enable(on){
+    ['#s2','#s3'].forEach(function(id){ $(id).setAttribute('aria-disabled', on ? 'false' : 'true'); });
+    $('#month').disabled = !on; $('#bShoh').disabled = !on; $('#bHR').disabled = !on;
+  }
+
+  /* file handling */
+  var drop = $('#drop');
+  ['dragenter','dragover'].forEach(function(ev){ drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.add('over'); }); });
+  ['dragleave','drop'].forEach(function(ev){ drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.remove('over'); }); });
+  drop.addEventListener('drop', function(e){ var f = e.dataTransfer && e.dataTransfer.files[0]; if (f) handleFile(f); });
+  $('#file').addEventListener('change', function(e){ var f = e.target.files[0]; if (f) handleFile(f); e.target.value = ''; });
+  $('#replace').addEventListener('click', function(){ $('#file').click(); });
+
+  async function handleFile(f){
+    $('#result').textContent = ''; setStatus($('#gstatus'), '');
+    if (!/\.xlsx$/i.test(f.name)){ setStatus($('#status'), 'This file is not an .xlsx workbook. Save the tracker as an Excel workbook (.xlsx) and upload it again.', 'err'); return; }
+    if (typeof ExcelJS === 'undefined'){ setStatus($('#status'), 'The Excel library did not load. Check your connection and reload the page.', 'err'); return; }
+    enable(false); setStatus($('#status'), 'Reading ' + f.name + '…', 'busy'); await tick();
+    try {
+      var buf = await f.arrayBuffer();
+      raw = await CCT.readRaw(ExcelJS, buf);
+      months = CCT.availableMonths(raw.rows);
+      if (!months.length) throw new Error('No dates were found in the Inquiry Received Date or Submission Date columns.');
+      fileName = f.name;
+      $('#fname').textContent = f.name;
+      var first = months[0], last = months[months.length - 1];
+      $('#fmeta').textContent = nf.format(raw.rows.length) + ' styles · ' + CCT.MONTHS[first.m - 1].slice(0,3) + ' ' + first.y + ' to ' + CCT.MONTHS[last.m - 1].slice(0,3) + ' ' + last.y;
+      $('#filebar').hidden = false;
+      var sel = $('#month'); sel.textContent = '';
+      months.forEach(function(m, i){
+        var o = document.createElement('option'); o.value = m.y + '-' + m.m;
+        o.textContent = CCT.MONTHS[m.m - 1] + ' ' + m.y + ' (' + nf.format(m.n) + ' submitted)';
+        sel.appendChild(o);
+        if (i === months.length - 1) o.selected = true;
+      });
+      setStatus($('#status'), '');
+      enable(true);
+    } catch (err) {
+      raw = null; $('#filebar').hidden = true;
+      setStatus($('#status'), err && err.message ? err.message : 'The file could not be read.', 'err');
+    }
+  }
+
+  /* ERP rows */
+  function addRow(v){
+    v = v || ['','','',''];
+    var row = document.createElement('div'); row.className = 'row';
+    var labels = ['Buyer name','Status','Concern team','Concern person'];
+    v.forEach(function(x, i){ var inp = document.createElement('input'); inp.type = 'text'; inp.value = x; inp.setAttribute('aria-label', labels[i]); row.appendChild(inp); });
+    var rm = document.createElement('button'); rm.type = 'button'; rm.className = 'linkbtn'; rm.textContent = 'Remove';
+    rm.addEventListener('click', function(){ row.remove(); }); row.appendChild(rm);
+    $('#erprows').appendChild(row);
+  }
+  $('#addrow').addEventListener('click', function(){ addRow(); });
+  addRow();
+  function erpRows(){ return Array.prototype.map.call(document.querySelectorAll('#erprows .row'), function(r){ return Array.prototype.slice.call(r.querySelectorAll('input')).map(function(i){ return i.value.trim(); }); }); }
+
+  /* generation */
+  $('#bShoh').addEventListener('click', function(){ generate('shoh'); });
+  $('#bHR').addEventListener('click', function(){ generate('hr'); });
+
+  async function generate(kind){
+    if (!raw) return;
+    var res = $('#result'); res.textContent = '';
+    var ym = $('#month').value.split('-').map(Number), y = ym[0], m = ym[1];
+    $('#bShoh').disabled = true; $('#bHR').disabled = true;
+    setStatus($('#gstatus'), 'Creating the ' + (kind === 'shoh' ? 'Shohidul Sir' : 'HR') + ' report for ' + CCT.MONTHS[m-1] + ' ' + y + '…', 'busy');
+    await tick();
+    try {
+      var D = CCT.buildMonth(raw.rows, y, m);
+      if (!D.ext.length) throw new Error('There are no styles for ' + CCT.MONTHS[m-1] + ' ' + y + ' in this file.');
+      var out;
+      if (kind === 'shoh'){
+        var r = CCT.buildShohidul(ExcelJS, D, { cancelled: parseInt($('#cancel').value, 10) || 0 });
+        out = { data: await CCT.writeXlsx(JSZip, r.wb, null), name: 'COSTING_TEAM_REPORT_Shohidul_Sir_' + CCT.MONTHS[m-1] + '_' + y + '.xlsx', title: 'Shohidul Sir report is ready',
+          kpis: [[r.stats.received, 'Received'], [r.stats.submitted, 'Submitted'], [r.stats.pending, 'Pending'], [r.stats.carry, 'Carried over']], warnings: D.warnings };
+      } else {
+        var h = CCT.buildHR(ExcelJS, D, { findings: parseInt($('#finds').value, 10) || 0, erp: erpRows() });
+        var s = h.stats;
+        out = { data: await CCT.writeXlsx(JSZip, h.wb, h.chart), name: 'CCT_' + CCT.MONTHS[m-1] + '_' + y + '_KPI_Score_HR.xlsx', title: 'HR report is ready',
+          kpis: [[s.overall.toFixed(1), 'Overall KPI score'], [s.onTimeScore.toFixed(1), 'On-time score'], [s.delayed + ' of ' + s.submitted, 'Delayed styles'], [s.own, 'Costing Team delays']], warnings: h.warnings };
+      }
+      showResult(out);
+      setStatus($('#gstatus'), '');
+    } catch (err) {
+      console.error(err);
+      setStatus($('#gstatus'), err && err.message ? err.message : 'The report could not be created.', 'err');
+    } finally { $('#bShoh').disabled = false; $('#bHR').disabled = false; }
+  }
+
+  function showResult(o){
+    var res = $('#result'); res.textContent = '';
+    var box = document.createElement('div'); box.className = 'result';
+    var h = document.createElement('h3'); h.textContent = o.title; box.appendChild(h);
+    var p = document.createElement('p'); p.className = 'fname'; p.textContent = o.name; box.appendChild(p);
+    var k = document.createElement('div'); k.className = 'kpis';
+    o.kpis.forEach(function(x){ var d = document.createElement('div'); d.className = 'kpi'; var b = document.createElement('b'); b.textContent = x[0]; var s = document.createElement('span'); s.textContent = x[1]; d.appendChild(b); d.appendChild(s); k.appendChild(d); });
+    box.appendChild(k);
+    if (o.warnings && o.warnings.length){ var ul = document.createElement('ul'); ul.className = 'warn'; o.warnings.forEach(function(w){ var li = document.createElement('li'); li.textContent = w; ul.appendChild(li); }); box.appendChild(ul); }
+    var btn = document.createElement('button'); btn.type = 'button'; btn.className = 'save'; btn.textContent = 'Save Excel file';
+    var msg = document.createElement('span'); msg.className = 'saved'; msg.setAttribute('role', 'status');
+    btn.addEventListener('click', async function(){
+      msg.textContent = '';
+      var blob = new Blob([o.data], { type: XLSX_MIME });
+      try {
+        if (dl) { await dl.save({ filename: o.name, data: blob }); msg.textContent = 'Saved.'; }
+        else { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = o.name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000); msg.textContent = 'Download started.'; }
+      } catch (e) {
+        msg.style.color = 'var(--err-ink)';
+        msg.textContent = (e && e.code === 'declined') ? 'Not saved. Select Save Excel file to try again.' : 'The file could not be saved here. Open this page in a browser tab and try again.';
+      }
+    });
+    box.appendChild(btn); box.appendChild(msg);
+    res.appendChild(box);
+    box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  }
+})();
+</script>
+</body>
+</html>
